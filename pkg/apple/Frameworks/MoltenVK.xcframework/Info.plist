@@ -54,13 +54,12 @@
 			<key>BinaryPath</key>
 			<string>MoltenVK.framework/MoltenVK</string>
 			<key>LibraryIdentifier</key>
-			<string>tvos-arm64_arm64e</string>
+			<string>tvos-arm64</string>
 			<key>LibraryPath</key>
 			<string>MoltenVK.framework</string>
 			<key>SupportedArchitectures</key>
 			<array>
 				<string>arm64</string>
-				<string>arm64e</string>
 			</array>
 			<key>SupportedPlatform</key>
 			<string>tvos</string>

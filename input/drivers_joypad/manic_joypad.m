@@ -35,10 +35,9 @@
 #define MAX_MANIC_AXES 6
 #endif
 
-#if TARGET_OS_IOS
 #include "../../configuration.h"
 
-#ifdef HAVE_COREMOTION
+#if TARGET_OS_IOS && defined(HAVE_COREMOTION)
 #import <CoreHaptics/CoreHaptics.h>
 // 触觉引擎状态管理
 typedef struct {
@@ -253,8 +252,6 @@ void manic_input_analog_event(unsigned port, unsigned stick_id, float x_value, f
 
 
 static void manic_gamecontroller_joypad_poll(void) { }
-
-#endif
 
 #ifdef HAVE_COREMOTION
 // 检查震动是否应该被忽略（防止重复调用）

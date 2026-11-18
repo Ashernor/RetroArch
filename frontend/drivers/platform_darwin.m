@@ -117,10 +117,22 @@ static int speak_pid                            = 0;
 
 static char darwin_cpu_model_name[64] = {0};
 
+#if TARGET_OS_TV
+extern NSString *LibretroTVDocumentDir(void);
+extern NSString *LibretroTVLibraryDir(void);
+#endif
+
 static void CFSearchPathForDirectoriesInDomains(
       char *s, size_t len)
 {
 #if TARGET_OS_TV
+   /* Manic EMU keeps the Libretro root under the app-provided library dir. */
+   NSString *tv_dir = LibretroTVLibraryDir();
+   if (tv_dir)
+   {
+      CFStringGetCString((__bridge CFStringRef)tv_dir, s, len, kCFStringEncodingUTF8);
+      return;
+   }
    NSSearchPathDirectory dir = NSCachesDirectory;
 #else
    NSSearchPathDirectory dir = NSLibraryDirectory;
@@ -395,7 +407,11 @@ static void frontend_darwin_get_env(int *argc, char *argv[],
    if (custom_save_dir) {
        fill_pathname_join(g_defaults.dirs[DEFAULT_DIR_SRAM], custom_save_dir, "/", sizeof(g_defaults.dirs[DEFAULT_DIR_SRAM]));
    } else {
+#if TARGET_OS_TV
+       fill_pathname_join(g_defaults.dirs[DEFAULT_DIR_SRAM], LibretroTVDocumentDir().UTF8String, "/", sizeof(g_defaults.dirs[DEFAULT_DIR_SRAM]));
+#else
        fill_pathname_join(g_defaults.dirs[DEFAULT_DIR_SRAM], NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask,      YES).firstObject.UTF8String, "/", sizeof(g_defaults.dirs[DEFAULT_DIR_SRAM]));
+#endif
    }
    fill_pathname_join(g_defaults.dirs[DEFAULT_DIR_SCREENSHOT], documents_dir_buf, "screenshots", sizeof(g_defaults.dirs[DEFAULT_DIR_SCREENSHOT]));
    fill_pathname_join(g_defaults.dirs[DEFAULT_DIR_SAVESTATE], documents_dir_buf, "states", sizeof(g_defaults.dirs[DEFAULT_DIR_SAVESTATE]));
@@ -429,6 +445,16 @@ static void frontend_darwin_get_env(int *argc, char *argv[],
    fill_pathname_join(g_defaults.dirs[DEFAULT_DIR_OVERLAY], application_data, "overlays", sizeof(g_defaults.dirs[DEFAULT_DIR_OVERLAY]));
    fill_pathname_join(g_defaults.dirs[DEFAULT_DIR_OSK_OVERLAY], application_data, "overlays/keyboards", sizeof(g_defaults.dirs[DEFAULT_DIR_OSK_OVERLAY]));
    fill_pathname_join(g_defaults.dirs[DEFAULT_DIR_SHADER], application_data, "shaders", sizeof(g_defaults.dirs[DEFAULT_DIR_SHADER]));
+#if TARGET_OS_TV
+   /* Read-only info/shaders stay in SystemTV. autoconfig is seeded into the sandbox
+    * (Libretro may write new profiles there); system/config are seeded the same way. */
+   {
+      NSString *bundledLibretro = [[[NSBundle mainBundle] bundlePath] stringByAppendingPathComponent:@"SystemTV/Libretro"];
+      const char *bundled = bundledLibretro.UTF8String;
+      fill_pathname_join(g_defaults.dirs[DEFAULT_DIR_CORE_INFO], bundled, "info", sizeof(g_defaults.dirs[DEFAULT_DIR_CORE_INFO]));
+      fill_pathname_join(g_defaults.dirs[DEFAULT_DIR_SHADER], bundled, "shaders", sizeof(g_defaults.dirs[DEFAULT_DIR_SHADER]));
+   }
+#endif
    fill_pathname_join(g_defaults.dirs[DEFAULT_DIR_THUMBNAILS], application_data, "thumbnails", sizeof(g_defaults.dirs[DEFAULT_DIR_THUMBNAILS]));
 
 #if TARGET_OS_IPHONE

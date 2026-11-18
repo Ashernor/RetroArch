@@ -143,6 +143,13 @@ OTHER_CFLAGS_IOS = $(inherited) -DNO_ROOT_VIEW//禁用作为Root view controller
 OTHER_CFLAGS[sdk=iphoneos*] = $(inherited) $(OTHER_CFLAGS_IOS)
 OTHER_CFLAGS[sdk=iphonesimulator*] = $(inherited) $(OTHER_CFLAGS_IOS)
 
+// tvOS (ManicEmuTV): default to Vulkan (MoltenVK) like iOS. OpenGL stays compiled for cores that negotiate GL (e.g. Mupen64Plus). Apple TV has no microphone.
+OTHER_CFLAGS_TVOS = $(inherited) -DNO_GCDWEB -DNO_ROOT_VIEW
+OTHER_CFLAGS_TVOS = $(inherited) -UHAVE_MICROPHONE
+
+OTHER_CFLAGS[sdk=appletvos*] = $(inherited) $(OTHER_CFLAGS_TVOS)
+OTHER_CFLAGS[sdk=appletvsimulator*] = $(inherited) $(OTHER_CFLAGS_TVOS)
+
 OTHER_CFLAGS[config=Debug] = $(inherited) -DDEBUG=1
 OTHER_CFLAGS[config=Release] = $(inherited) -DNDEBUG -DNS_BLOCK_ASSERTIONS=1
 

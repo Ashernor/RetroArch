@@ -81,6 +81,10 @@ id<ApplePlatform> apple_platform;
 static id apple_platform;
 #endif
 static CFRunLoopObserverRef iterate_observer;
+#if TARGET_OS_TV
+extern NSString *LibretroTVDocumentDir(void);
+extern NSString *LibretroTVLibraryDir(void);
+#endif
 // 0 = slowmotion off; otherwise the last applied slowmotion_ratio (>= 1.0)
 static float g_custom_slowmotion_ratio = 0.0f;
 
@@ -930,10 +934,10 @@ enum
     {
 #if TARGET_OS_IOS
         NSArray *paths      = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
-#elif TARGET_OS_TV
-        NSArray *paths      = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES);
-#endif
         _documentsDirectory = paths.firstObject;
+#elif TARGET_OS_TV
+        _documentsDirectory = LibretroTVDocumentDir();
+#endif
     }
     return _documentsDirectory;
 }
@@ -1615,7 +1619,11 @@ static BOOL ManicPaused = false;
     } else if (runloop_st && runloop_st->current_library_name[0]) {
         NSString *workspace = self.workspace;
         if (workspace.length == 0)
+#if TARGET_OS_TV
+            workspace = [LibretroTVLibraryDir() stringByAppendingPathComponent:@"Libretro"];
+#else
             workspace = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"Libretro"];
+#endif
         optPath = [NSString stringWithFormat:@"%@/config/%s/%s.opt",
                    workspace,
                    runloop_st->current_library_name,
@@ -2299,7 +2307,11 @@ static NSString *_Nullable needToLoadStatePath = nil;
 - (void)updateLibretroConfigs:(NSDictionary<NSString*, NSString*> *_Nullable)configs {
     if (configs.count == 0) return;
     
+#if TARGET_OS_TV
+    NSString *configFilePath = [LibretroTVLibraryDir() stringByAppendingString:@"/Libretro/config/retroarch.cfg"];
+#else
     NSString *configFilePath = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES).firstObject stringByAppendingString:@"/Libretro/config/retroarch.cfg"];
+#endif
     
     NSError *error = nil;
     NSString *fileContents = [NSString stringWithContentsOfFile:configFilePath encoding:NSUTF8StringEncoding error:&error];
@@ -2343,7 +2355,11 @@ static NSString *_Nullable needToLoadStatePath = nil;
 }
 
 - (void)updateLibretroConfig:(NSString *_Nonnull)key value:(NSString *_Nonnull)value {
+#if TARGET_OS_TV
+    NSString *configFilePath = [LibretroTVLibraryDir() stringByAppendingString:@"/Libretro/config/retroarch.cfg"];
+#else
     NSString *configFilePath = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES).firstObject stringByAppendingString:@"/Libretro/config/retroarch.cfg"];
+#endif
     
     NSError *error = nil;
     NSString *fileContents = [NSString stringWithContentsOfFile:configFilePath encoding:NSUTF8StringEncoding error:&error];
@@ -2403,7 +2419,11 @@ static NSString *_Nullable needToLoadStatePath = nil;
 }
 
 - (NSString * _Nullable)libretroConfigValue:(NSString * _Nonnull)key {
+#if TARGET_OS_TV
+    NSString *configFilePath = [LibretroTVLibraryDir() stringByAppendingString:@"/Libretro/config/retroarch.cfg"];
+#else
     NSString *configFilePath = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES).firstObject stringByAppendingString:@"/Libretro/config/retroarch.cfg"];
+#endif
     
     NSError *error = nil;
     NSString *fileContents = [NSString stringWithContentsOfFile:configFilePath encoding:NSUTF8StringEncoding error:&error];

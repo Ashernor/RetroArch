@@ -99,9 +99,19 @@ typedef NS_ENUM(NSInteger, LibretroNetplayEvent) {
 
 + (instancetype)sharedInstance;
 
+#if TARGET_OS_TV
+/// Apple TV: `documentDir` replaces Documents (SRAM, user data); `libraryDir` replaces Library (parent of `Libretro`).
+/// Call before the first core launch.
++ (void)setTVDocumentDir:(NSString *)documentDir libraryDir:(NSString *)libraryDir;
+#endif
+
 - (UIViewController *)startWithCustomSaveDir:(NSString *_Nullable)customSaveDir;
 - (void)pause;
 - (BOOL)isPaused;
+#if TARGET_OS_TV
+/// Flush SRAM to disk now. Apple TV may purge or suspend at any time, so this runs when the scene deactivates.
+- (void)saveFiles;
+#endif
 - (BOOL)isCoreRunning;
 - (void)resume;
 - (void)stop;

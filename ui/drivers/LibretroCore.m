@@ -75,6 +75,20 @@ NSString * const SegaArcadeBiosMissingNotification = @"SegaArcadeBiosMissingNoti
 static BOOL LibretroPathLooksLikeEKA2L1(NSString *corePath);
 static void LibretroEKA2L1ShutdownManagement(void);
 
+#if TARGET_OS_TV
+// Apple TV has no writable Documents or Library; the app hands in its runtime roots before launch.
+static NSString *LibretroTVDocumentDirValue = nil;
+static NSString *LibretroTVLibraryDirValue = nil;
+
+NSString *LibretroTVDocumentDir(void) {
+    return LibretroTVDocumentDirValue ?: NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+}
+
+NSString *LibretroTVLibraryDir(void) {
+    return LibretroTVLibraryDirValue ?: NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+}
+#endif
+
 @interface LibretroHost (Private)
 + (instancetype)hostWithRoom:(const struct netplay_room *)room;
 + (instancetype)hostWithLANHost:(const struct netplay_host *)lanHost;
@@ -150,6 +164,13 @@ static void netplay_start_task_pump_if_paused(BOOL advertise)
 
 @implementation LibretroCore
 
+#if TARGET_OS_TV
++ (void)setTVDocumentDir:(NSString *)documentDir libraryDir:(NSString *)libraryDir {
+    LibretroTVDocumentDirValue = [documentDir copy];
+    LibretroTVLibraryDirValue = [libraryDir copy];
+}
+#endif
+
 + (instancetype)sharedInstance {
     static LibretroCore *instance = nil;
     static dispatch_once_t onceToken;
@@ -197,6 +218,14 @@ static void netplay_start_task_pump_if_paused(BOOL advertise)
 - (BOOL)isPaused {
     return [[self getRetroArch] isPaused];
 }
+
+#if TARGET_OS_TV
+- (void)saveFiles {
+    if (!self.isRunning)
+        return;
+    command_event(CMD_EVENT_SAVE_FILES, NULL);
+}
+#endif
 
 - (BOOL)isCoreRunning {
     return self.isRunning;
@@ -1740,7 +1769,11 @@ static void eka2l1_question_dialog_request_callback(const retro_eka2l1_question_
 }
 
 static NSString *LibretroSymbianSaveRoot(void) {
+#if TARGET_OS_TV
+    NSString *documentsDir = LibretroTVDocumentDir();
+#else
     NSString *documentsDir = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+#endif
     return [documentsDir stringByAppendingPathComponent:@"EKA2L1"];
 }
 

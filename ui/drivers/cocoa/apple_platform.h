@@ -160,6 +160,7 @@ UINavigationControllerDelegate> {
 - (void)setEnableRumble:(BOOL)enable;
 - (BOOL)getSensorEnable:(int)playerIndex;
 - (void)sendTouchEventX:(CGFloat)x y:(CGFloat)y;
+- (void)sendHoverEventX:(CGFloat)x y:(CGFloat)y;
 - (void)releaseTouchEvent;
 - (void)sendMultiTouchEvent:(NSArray<NSDictionary *> *_Nonnull)points;
 - (NSString *_Nullable)getCoreConfigs:(NSString *_Nonnull)coreName;

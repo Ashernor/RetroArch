@@ -1124,6 +1124,10 @@ static void libretroLogCallback(enum retro_log_level level, const char *fmt, va_
     [[self getRetroArch] sendTouchEventX:x y:y];
 }
 
+- (void)sendHoverEventX:(CGFloat)x y:(CGFloat)y {
+    [[self getRetroArch] sendHoverEventX:x y:y];
+}
+
 - (void)releaseTouchEvent {
     [[self getRetroArch] releaseTouchEvent];
 }

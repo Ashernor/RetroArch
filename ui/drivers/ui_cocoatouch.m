@@ -2864,7 +2864,6 @@ static NSString * _Nullable g_customSaveExtension = nil;
 }
 
 - (void)sendTouchEventX:(CGFloat)x y:(CGFloat)y {
-#if !TARGET_OS_TV
     cocoa_input_data_t *apple = (cocoa_input_data_t*) input_state_get_ptr()->current_data;
     float scale = cocoa_screen_get_native_scale();
     
@@ -2872,15 +2871,26 @@ static NSString * _Nullable g_customSaveExtension = nil;
         return;
     }
     
-    // 模拟触摸开始
+    // Finger is down. x/y are points in the render view; native scale matches a UITouch.
     apple->touch_count = 1;
     apple->touches[0].screen_x = x * scale;
     apple->touches[0].screen_y = y * scale;
-#endif
+}
+
+- (void)sendHoverEventX:(CGFloat)x y:(CGFloat)y {
+    cocoa_input_data_t *apple = (cocoa_input_data_t*) input_state_get_ptr()->current_data;
+    float scale = cocoa_screen_get_native_scale();
+
+    if (!apple) {
+        return;
+    }
+
+    // Pointer moved, finger is not down. Leaving touch_count alone keeps a hover from becoming a click.
+    apple->touches[0].screen_x = x * scale;
+    apple->touches[0].screen_y = y * scale;
 }
 
 - (void)releaseTouchEvent {
-#if !TARGET_OS_TV
     cocoa_input_data_t *apple = (cocoa_input_data_t*) input_state_get_ptr()->current_data;
 
     if (!apple) {
@@ -2888,7 +2898,6 @@ static NSString * _Nullable g_customSaveExtension = nil;
     }
 
     apple->touch_count = 0;
-#endif
 }
 
 - (void)sendMultiTouchEvent:(NSArray<NSDictionary *> *_Nonnull)points {

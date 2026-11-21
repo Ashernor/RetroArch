@@ -193,6 +193,7 @@ typedef NS_ENUM(NSInteger, LibretroNetplayEvent) {
 - (void)setPSPCustomServerPort:(NSString *_Nullable)port;
 - (void)setCoreOptionNeedsUpdate;
 - (void)sendTouchEventX:(CGFloat)x y:(CGFloat)y;
+- (void)sendHoverEventX:(CGFloat)x y:(CGFloat)y;
 - (void)releaseTouchEvent;
 - (void)sendMultiTouchEvent:(NSArray<NSDictionary *> *)points;
 - (NSString *_Nullable)getCoreConfigs:(NSString *_Nonnull)coreName;

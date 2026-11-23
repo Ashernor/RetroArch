@@ -162,6 +162,64 @@ static void netplay_start_task_pump_if_paused(BOOL advertise)
     [[NSRunLoop mainRunLoop] addTimer:s_netplay_task_pump forMode:NSRunLoopCommonModes];
 }
 
+@implementation LibretroAzaharCIAInfo
+@end
+
+@implementation LibretroAzaharGameInfo
+@end
+
+/// Same directory Citra uses: `<Documents>/3DS/` (`sdmc/` and `nand/` live underneath).
+/// tvOS Documents is the runtime root, not the sandbox Documents folder.
+static NSString *LibretroAzaharUserDir(void) {
+#if TARGET_OS_TV
+    NSString *documentsDir = LibretroTVDocumentDir();
+#else
+    NSString *documentsDir = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+#endif
+    if (documentsDir.length == 0) {
+        return nil;
+    }
+    NSString *userDir = [documentsDir stringByAppendingPathComponent:@"3DS"];
+    if (![userDir hasSuffix:@"/"]) {
+        userDir = [userDir stringByAppendingString:@"/"];
+    }
+    return userDir;
+}
+
+static NSString *LibretroStringFromUTF8(const char *value) {
+    if (!value || value[0] == '\0') {
+        return nil;
+    }
+    return [NSString stringWithUTF8String:value];
+}
+
+/// Loads Azahar, points it at the 3DS user dir, runs `body`, then closes the extra reference.
+static void LibretroWithAzahar(void (^body)(dylib_t lib)) {
+    if (!body) {
+        return;
+    }
+    NSString *corePath = [[NSBundle mainBundle] pathForResource:@"azahar.libretro" ofType:@"framework" inDirectory:@"Frameworks"];
+    if (!corePath) {
+        return;
+    }
+    NSString *dylibPath = [corePath stringByAppendingPathComponent:@"azahar.libretro"];
+    dylib_t lib = dylib_load([dylibPath UTF8String]);
+    if (!lib) {
+        return;
+    }
+
+    typedef void (*retro_azahar_set_user_path_t)(const char *);
+    retro_azahar_set_user_path_t set_user_path =
+        (retro_azahar_set_user_path_t)dylib_proc(lib, "retro_azahar_set_user_path");
+    NSString *userDir = LibretroAzaharUserDir();
+    if (set_user_path && userDir) {
+        set_user_path([userDir UTF8String]);
+    }
+
+    body(lib);
+    dylib_close(lib);
+}
+
 @implementation LibretroCore
 
 #if TARGET_OS_TV
@@ -1306,27 +1364,104 @@ static void azahar_keyboard_request_callback(
 #endif
 }
 
-- (void)installAzaharCIA:(NSString *_Nonnull)path {
-    NSString *corePath = [[NSBundle mainBundle] pathForResource:@"azahar.libretro" ofType:@"framework" inDirectory:@"Frameworks"];
-    if (!corePath) {
-        return;
+- (LibretroAzaharInstallStatus)installAzaharCIA:(NSString *)path {
+    if (path.length == 0) {
+        return LibretroAzaharInstallStatusUnknown;
     }
-    
-    NSString *dylibPath = [corePath stringByAppendingPathComponent:@"azahar.libretro"];
-    dylib_t lib = dylib_load([dylibPath UTF8String]);
-    if (!lib) {
-        return;
+    __block LibretroAzaharInstallStatus status = LibretroAzaharInstallStatusUnknown;
+    LibretroWithAzahar(^(dylib_t lib) {
+        typedef int (*retro_azahar_install_cia_t)(const char *);
+        retro_azahar_install_cia_t install_cia =
+            (retro_azahar_install_cia_t)dylib_proc(lib, "retro_azahar_install_cia");
+        if (!install_cia) {
+            return;
+        }
+        status = (LibretroAzaharInstallStatus)install_cia([path UTF8String]);
+    });
+    return status;
+}
+
+- (NSString *)azaharCIAContentPathWithIdentifier:(uint64_t)identifier isSdmc:(BOOL)isSdmc {
+    if (identifier == 0) {
+        return nil;
     }
-    
-    typedef void (*retro_azahar_install_cia_t)(const char*);
-    retro_azahar_install_cia_t install_cia =
-    (retro_azahar_install_cia_t)dylib_proc(lib, "retro_azahar_install_cia");
-    
-    if (install_cia) {
-        const char* path_cstr = [path UTF8String];
-        install_cia(path_cstr);
+    __block NSString *result = nil;
+    LibretroWithAzahar(^(dylib_t lib) {
+        typedef const char *(*retro_azahar_get_title_content_path_t)(uint64_t, bool);
+        retro_azahar_get_title_content_path_t get_path =
+            (retro_azahar_get_title_content_path_t)dylib_proc(lib, "retro_azahar_get_title_content_path");
+        if (!get_path) {
+            return;
+        }
+        result = LibretroStringFromUTF8(get_path(identifier, isSdmc));
+    });
+    return result;
+}
+
+- (NSString *)azaharTitlePathWithIdentifier:(uint64_t)identifier isSdmc:(BOOL)isSdmc {
+    if (identifier == 0) {
+        return nil;
     }
-    dylib_close(lib);
+    __block NSString *result = nil;
+    LibretroWithAzahar(^(dylib_t lib) {
+        typedef const char *(*retro_azahar_get_title_path_t)(uint64_t, bool);
+        retro_azahar_get_title_path_t get_path =
+            (retro_azahar_get_title_path_t)dylib_proc(lib, "retro_azahar_get_title_path");
+        if (!get_path) {
+            return;
+        }
+        result = LibretroStringFromUTF8(get_path(identifier, isSdmc));
+    });
+    return result;
+}
+
+- (LibretroAzaharCIAInfo *)azaharCIAInfoAtPath:(NSString *)path isSdmc:(BOOL)isSdmc {
+    LibretroAzaharCIAInfo *info = [[LibretroAzaharCIAInfo alloc] init];
+    if (path.length == 0) {
+        return info;
+    }
+    LibretroWithAzahar(^(dylib_t lib) {
+        typedef void (*retro_azahar_get_cia_info_t)(const char *, bool, uint64_t *, const char **, const char **);
+        retro_azahar_get_cia_info_t get_info =
+            (retro_azahar_get_cia_info_t)dylib_proc(lib, "retro_azahar_get_cia_info");
+        if (!get_info) {
+            return;
+        }
+        uint64_t identifier = 0;
+        const char *content_path = NULL;
+        const char *title_path = NULL;
+        get_info([path UTF8String], isSdmc, &identifier, &content_path, &title_path);
+        info.identifier = identifier;
+        info.contentPath = LibretroStringFromUTF8(content_path);
+        info.titlePath = LibretroStringFromUTF8(title_path);
+    });
+    return info;
+}
+
+- (LibretroAzaharGameInfo *)azaharGameInfoAtPath:(NSString *)path {
+    if (path.length == 0) {
+        return nil;
+    }
+    __block LibretroAzaharGameInfo *info = nil;
+    LibretroWithAzahar(^(dylib_t lib) {
+        typedef bool (*retro_azahar_get_game_info_t)(const char *, uint64_t *, const char **, const char **);
+        retro_azahar_get_game_info_t get_info =
+            (retro_azahar_get_game_info_t)dylib_proc(lib, "retro_azahar_get_game_info");
+        if (!get_info) {
+            return;
+        }
+        uint64_t identifier = 0;
+        const char *regions = NULL;
+        const char *title = NULL;
+        if (!get_info([path UTF8String], &identifier, &regions, &title)) {
+            return;
+        }
+        info = [[LibretroAzaharGameInfo alloc] init];
+        info.identifier = identifier;
+        info.regions = LibretroStringFromUTF8(regions) ?: @"";
+        info.title = LibretroStringFromUTF8(title) ?: @"";
+    });
+    return info;
 }
 
 + (NSString *_Nullable)getPSPGameIDWithRomPath:(NSString *_Nonnull)romPath {

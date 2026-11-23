@@ -91,6 +91,31 @@ typedef NS_ENUM(NSInteger, LibretroNetplayEvent) {
     LibretroNetplayEventPeerLeft,
 };
 
+/// CIA install result. Raw values match Azahar `retro_azahar_install_status` / Citra `CitraImportResultStatus`.
+typedef NS_ENUM(NSUInteger, LibretroAzaharInstallStatus) {
+    LibretroAzaharInstallStatusSuccess = 0,
+    LibretroAzaharInstallStatusErrorFailedToOpenFile,
+    LibretroAzaharInstallStatusErrorFileNotFound,
+    LibretroAzaharInstallStatusErrorAborted,
+    LibretroAzaharInstallStatusErrorInvalid,
+    LibretroAzaharInstallStatusErrorEncrypted,
+    LibretroAzaharInstallStatusErrorCannotCheckBundle,
+    /// Core missing, or the dylib did not export the symbol.
+    LibretroAzaharInstallStatusUnknown = 100,
+};
+
+@interface LibretroAzaharCIAInfo : NSObject
+@property (nonatomic) uint64_t identifier;
+@property (nonatomic, copy, nullable) NSString *contentPath;
+@property (nonatomic, copy, nullable) NSString *titlePath;
+@end
+
+@interface LibretroAzaharGameInfo : NSObject
+@property (nonatomic) uint64_t identifier;
+@property (nonatomic, copy) NSString *regions;
+@property (nonatomic, copy) NSString *title;
+@end
+
 @interface LibretroCore : NSObject
 
 @property(nonatomic, strong) id retroArch_iOS;
@@ -205,7 +230,24 @@ typedef NS_ENUM(NSInteger, LibretroNetplayEvent) {
 - (BOOL)isSearchingAmiibo;
 - (void)registerAzaharKeyboard:(void(^ _Nullable)(AzaharKeyboardConfig *_Nonnull config))callback;
 - (void)inputAzaharKeyboard:(NSString *_Nullable)text buttonType:(AzaharButtonType)buttonType;
-- (void)installAzaharCIA:(NSString *_Nonnull)path;
+/// Install a CIA into the Azahar user directory (`Documents/3DS`, or the tvOS runtime Documents).
+/// Returns `LibretroAzaharInstallStatusUnknown` when the core cannot be loaded.
+- (LibretroAzaharInstallStatus)installAzaharCIA:(NSString *_Nonnull)path;
+/// Installed `.app` path. `isSdmc` selects SDMC (YES) or NAND (NO). NULL when `identifier` is 0.
+- (nullable NSString *)azaharCIAContentPathWithIdentifier:(uint64_t)identifier
+                                                   isSdmc:(BOOL)isSdmc
+    NS_SWIFT_NAME(azaharCIAContentPath(identifier:isSdmc:));
+/// Installed title directory. `isSdmc` selects SDMC (YES) or NAND (NO). NULL when `identifier` is 0.
+- (nullable NSString *)azaharTitlePathWithIdentifier:(uint64_t)identifier
+                                              isSdmc:(BOOL)isSdmc
+    NS_SWIFT_NAME(azaharTitlePath(identifier:isSdmc:));
+/// Title id plus the SDMC/NAND content and title paths for a CIA file.
+- (LibretroAzaharCIAInfo *)azaharCIAInfoAtPath:(NSString *_Nonnull)path
+                                        isSdmc:(BOOL)isSdmc
+    NS_SWIFT_NAME(azaharCIAInfo(path:isSdmc:));
+/// Identifier, region string, and English long title. NULL when the file is not a 3DS title.
+- (nullable LibretroAzaharGameInfo *)azaharGameInfoAtPath:(NSString *_Nonnull)path
+    NS_SWIFT_NAME(azaharGameInfo(path:));
 + (NSString *_Nullable)getPSPGameIDWithRomPath:(NSString *_Nonnull)romPath;
 + (LibretroPSPGame *_Nullable)installPSPGameWithZipPath:(NSString *_Nonnull)zipPath destDir:(NSString *_Nonnull)destDir;
 - (void)setFullScreen:(BOOL)isFullScreen;

@@ -104,6 +104,10 @@
 @property (nonatomic, strong) UIImage *_Nullable image;
 @property (nonatomic, copy) NSString *_Nullable title;
 @property (nonatomic, copy) NSString *_Nullable _description;
+/// `started`, `failed`, or `submitted`. Nil means a new attempt, which is all libretro posts.
+@property (nonatomic, copy) NSString *_Nullable phase;
+/// Submitted score or time. Only set for `submitted`.
+@property (nonatomic, copy) NSString *_Nullable trackerValue;
 @end
 
 ///登录结果

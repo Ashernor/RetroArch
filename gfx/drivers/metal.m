@@ -2463,9 +2463,17 @@ static void metal_set_filtering(void *data, unsigned index, bool smooth, bool ct
 static void metal_set_aspect_ratio(void *data, unsigned aspect_ratio_idx)
 {
    MetalDriver *md = (__bridge MetalDriver *)data;
+   (void)aspect_ratio_idx;
+   if (!md || !md.viewport || !md.viewport->full_width || !md.viewport->full_height)
+      return;
 
    md.keepAspect = YES;
-   [md setNeedsResize];
+   /* setNeedsResize is empty, so a core geometry change never reached the quad until the
+    * view itself resized. Apply the aspect the core just reported. */
+   [md setViewportWidth:md.viewport->full_width
+                 height:md.viewport->full_height
+              forceFull:NO
+            allowRotate:YES];
 }
 
 static void metal_apply_state_changes(void *data)

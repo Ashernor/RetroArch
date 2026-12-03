@@ -592,7 +592,9 @@ static void rcheevos_client_event_handler(const rc_client_event_t* event, rc_cli
       object1 = event->leaderboard;
       break;
    case RC_CLIENT_EVENT_LEADERBOARD_SUBMITTED:
-      /* don't notify on submission - report new rank/best score after submission via SCOREBOARD event */
+      /* RetroArch reports rank on the later SCOREBOARD event, so it does not toast here.
+         The host still needs the leaderboard for its own submission toast and sound. */
+      object1 = event->leaderboard;
       break;
    case RC_CLIENT_EVENT_LEADERBOARD_SCOREBOARD:
       rcheevos_lboard_submitted(event->leaderboard, event->leaderboard_scoreboard);

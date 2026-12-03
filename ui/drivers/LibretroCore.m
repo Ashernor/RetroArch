@@ -972,12 +972,25 @@ static void cheevosDidTrigger(uint32_t type, void* object1, void* object2) {
             });
         }
     } else if (type == RC_CLIENT_EVENT_LEADERBOARD_STARTED) {
-        //排行榜开始
+        // Leaderboard attempt started.
         if (object1) {
             rc_client_leaderboard_t *a = (rc_client_leaderboard_t *)object1;
             CheevosLeaderboard* obj = [CheevosLeaderboard new];
             obj.title = a->title ? [NSString stringWithUTF8String:a->title] : nil;
             obj._description = a->description ? [NSString stringWithUTF8String:a->description] : nil;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [[NSNotificationCenter defaultCenter] postNotificationName:RetroAchievementsNotification object:obj];
+            });
+        }
+    } else if (type == RC_CLIENT_EVENT_LEADERBOARD_SUBMITTED) {
+        // Leaderboard value submitted. phase is what PlayViewController uses to play the submit cue.
+        if (object1) {
+            rc_client_leaderboard_t *a = (rc_client_leaderboard_t *)object1;
+            CheevosLeaderboard* obj = [CheevosLeaderboard new];
+            obj.phase = @"submitted";
+            obj.title = a->title ? [NSString stringWithUTF8String:a->title] : nil;
+            obj._description = a->description ? [NSString stringWithUTF8String:a->description] : nil;
+            obj.trackerValue = a->tracker_value ? [NSString stringWithUTF8String:a->tracker_value] : nil;
             dispatch_async(dispatch_get_main_queue(), ^{
                 [[NSNotificationCenter defaultCenter] postNotificationName:RetroAchievementsNotification object:obj];
             });

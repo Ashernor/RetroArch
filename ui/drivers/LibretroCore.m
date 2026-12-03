@@ -1144,6 +1144,18 @@ static void libretroLogCallback(enum retro_log_level level, const char *fmt, va_
     }
 }
 
+- (void)setPokeDaisyCustomLayout:(NSString *_Nullable)layout {
+    if (layout) {
+        if ([layout componentsSeparatedByString:@","].count == 10) {
+            set_pokedaisy_custom_layout([layout cStringUsingEncoding:NSUTF8StringEncoding]);
+            [self setCoreOptionNeedsUpdate];
+        }
+    } else {
+        set_pokedaisy_custom_layout(NULL);
+        [self setCoreOptionNeedsUpdate];
+    }
+}
+
 - (void)setNDSWFCDNS:(NSString *_Nullable)nds {
     if (nds) {
         set_melonds_wfc_dns([nds cStringUsingEncoding:NSUTF8StringEncoding]);

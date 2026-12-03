@@ -366,6 +366,13 @@ void set_desmume_custom_layout(const char *layout) {
    g_desmume_custom_layout = layout ? strdup(layout) : NULL;
 }
 
+//定义PokeDaisy的布局信息
+static const char *g_pokedaisy_custom_layout = NULL;
+void set_pokedaisy_custom_layout(const char *layout) {
+   free((void *)g_pokedaisy_custom_layout);
+   g_pokedaisy_custom_layout = layout ? strdup(layout) : NULL;
+}
+
 //定义PSP的自定义服务地址
 static const char *g_psp_custom_server_address = NULL;
 void set_psp_custom_server_address(const char *address) {
@@ -1526,6 +1533,19 @@ bool runloop_environment_cb(unsigned cmd, void *data)
             
             if (g_desmume_custom_layout && string_is_equal(var->key, "desmume_custom_layout_config")) {
                var->value = strdup(g_desmume_custom_layout);
+               break;
+            }
+            
+            if (g_pokedaisy_custom_layout && string_is_equal(var->key, "pokedaisy_custom_layout")) {
+               /* One retained copy. strdup on every poll leaked a string per frame and
+                * ran on the emulation thread for as long as the core kept asking. */
+               static char *reported;
+               if (!reported || !string_is_equal(reported, g_pokedaisy_custom_layout))
+               {
+                  free(reported);
+                  reported = strdup(g_pokedaisy_custom_layout);
+               }
+               var->value = reported;
                break;
             }
             
@@ -3706,6 +3726,18 @@ bool runloop_environment_cb(unsigned cmd, void *data)
          }
          break;
       default:
+         /* Optional host commands (PokeDaisy asks two of these every frame).
+          * Log each id once; repeating it on the emulation thread stalls the frame. */
+         {
+            static unsigned seen[8];
+            static unsigned nseen;
+            unsigned i;
+            for (i = 0; i < nseen; i++)
+               if (seen[i] == cmd)
+                  return false;
+            if (nseen < sizeof(seen) / sizeof(seen[0]))
+               seen[nseen++] = cmd;
+         }
          RARCH_LOG("[Environ]: UNSUPPORTED (#%u).\n", cmd);
          return false;
    }

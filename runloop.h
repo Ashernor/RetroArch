@@ -328,6 +328,9 @@ void set_azahar_custom_layout(const char *layout);
 //定义DeSmuME的布局信息
 void set_desmume_custom_layout(const char *layout);
 
+//定义PokeDaisy的布局信息
+void set_pokedaisy_custom_layout(const char *layout);
+
 //定义PSP的自定义服务地址
 void set_psp_custom_server_address(const char *address);
 

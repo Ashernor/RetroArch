@@ -14,6 +14,7 @@
  *  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <string.h>
 #include <retro_assert.h>
 #include <dynamic/dylib.h>
 #include <lists/string_list.h>
@@ -38,6 +39,35 @@
 
 #include "../../verbosity.h"
 #include "../../configuration.h"
+#include "../../paths.h"
+#include "../../runloop.h"
+
+#if defined(__APPLE__)
+/* Local ABI for VK_EXT_layer_settings. The bundled Vulkan headers predate it.
+ * MoltenVK 1.4.2 compares sType with 1000496000 (current
+ * VK_STRUCTURE_TYPE_LAYER_SETTINGS_CREATE_INFO_EXT). The old value
+ * 1000370000 is ignored, so argument buffers stay enabled. */
+#ifndef VK_EXT_layer_settings
+#define VK_STRUCTURE_TYPE_LAYER_SETTINGS_CREATE_INFO_EXT ((VkStructureType)1000496000)
+typedef enum VkLayerSettingTypeEXT {
+   VK_LAYER_SETTING_TYPE_BOOL32_EXT = 0
+} VkLayerSettingTypeEXT;
+typedef struct VkLayerSettingEXT {
+   const char                    *pLayerName;
+   const char                    *pSettingName;
+   VkLayerSettingTypeEXT          type;
+   uint32_t                       valueCount;
+   const void                    *pValues;
+} VkLayerSettingEXT;
+typedef struct VkLayerSettingsCreateInfoEXT {
+   VkStructureType                sType;
+   const void                    *pNext;
+   uint32_t                       settingCount;
+   const VkLayerSettingEXT       *pSettings;
+} VkLayerSettingsCreateInfoEXT;
+#endif
+bool cocoa_gpu_lacks_apple6(void);
+#endif
 
 #define VENDOR_ID_AMD 0x1002
 #define VENDOR_ID_NV 0x10DE
@@ -854,6 +884,49 @@ static const char *vulkan_optional_instance_extensions[] = {
 #endif
 };
 
+#if defined(__APPLE__)
+static bool vulkan_instance_has_extension(const char *name)
+{
+   uint32_t count = 0;
+   uint32_t i;
+   VkExtensionProperties *properties = NULL;
+   bool found = false;
+
+   if (!name || vkEnumerateInstanceExtensionProperties(NULL, &count, NULL) != VK_SUCCESS || !count)
+      return false;
+   properties = (VkExtensionProperties*)malloc(count * sizeof(*properties));
+   if (!properties)
+      return false;
+   if (vkEnumerateInstanceExtensionProperties(NULL, &count, properties) == VK_SUCCESS)
+   {
+      for (i = 0; i < count; i++)
+      {
+         if (string_is_equal(properties[i].extensionName, name))
+         {
+            found = true;
+            break;
+         }
+      }
+   }
+   free(properties);
+   return found;
+}
+
+/* Flycast and PPSSPP take the frontend VkInstance. Citra builds its own. */
+static bool vulkan_core_needs_argument_buffer_workaround(void)
+{
+   runloop_state_t *runloop_st = runloop_state_get_ptr();
+   const char *name = runloop_st ? runloop_st->current_library_name : NULL;
+   const char *core_path = path_get(RARCH_PATH_CORE);
+
+   if (name && (string_is_equal(name, "Flycast") || string_is_equal(name, "PPSSPP")))
+      return true;
+   if (core_path && (strstr(core_path, "flycast") || strstr(core_path, "ppsspp")))
+      return true;
+   return false;
+}
+#endif
+
 static VkInstance vulkan_context_create_instance_wrapper(void *opaque, const VkInstanceCreateInfo *create_info)
 {
    VkResult res;
@@ -862,12 +935,17 @@ static VkInstance vulkan_context_create_instance_wrapper(void *opaque, const VkI
    gfx_ctx_vulkan_data_t *vk        = (gfx_ctx_vulkan_data_t *)opaque;
    VkInstanceCreateInfo info        = *create_info;
    VkInstance instance              = VK_NULL_HANDLE;
-   const char **instance_extensions = (const char**)malloc((info.enabledExtensionCount + 3
+   const char **instance_extensions = (const char**)malloc((info.enabledExtensionCount + 4
                                                           + ARRAY_SIZE(vulkan_optional_device_extensions)) * sizeof(const char *));
    const char **instance_layers     = (const char**)malloc((info.enabledLayerCount     + 1)                * sizeof(const char *));
 
    const char *required_extensions[3];
    uint32_t required_extension_count = 0;
+#if defined(__APPLE__)
+   VkLayerSettingsCreateInfoEXT layer_settings;
+   VkLayerSettingEXT layer_setting;
+   VkBool32 disable_argument_buffers = VK_FALSE;
+#endif
 
    memcpy((void*)instance_extensions, info.ppEnabledExtensionNames, info.enabledExtensionCount * sizeof(const char *));
    memcpy((void*)instance_layers,     info.ppEnabledLayerNames,     info.enabledLayerCount     * sizeof(const char *));
@@ -925,6 +1003,35 @@ static VkInstance vulkan_context_create_instance_wrapper(void *opaque, const VkI
       RARCH_ERR("[Vulkan]: Instance does not support required extensions.\n");
       goto end;
    }
+
+#if defined(__APPLE__)
+   /* Per-instance setting. getGlobalMVKConfig() stays at MoltenVK's default,
+    * so a later Citra instance is unchanged. */
+   if (vulkan_core_needs_argument_buffer_workaround()
+         && cocoa_gpu_lacks_apple6()
+         && vulkan_instance_has_extension("VK_EXT_layer_settings"))
+   {
+      layer_setting.pLayerName   = "MoltenVK";
+      layer_setting.pSettingName = "MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS";
+      layer_setting.type         = VK_LAYER_SETTING_TYPE_BOOL32_EXT;
+      layer_setting.valueCount   = 1;
+      layer_setting.pValues      = &disable_argument_buffers;
+
+      layer_settings.sType         = VK_STRUCTURE_TYPE_LAYER_SETTINGS_CREATE_INFO_EXT;
+      layer_settings.pNext         = info.pNext;
+      layer_settings.settingCount  = 1;
+      layer_settings.pSettings     = &layer_setting;
+      info.pNext                   = &layer_settings;
+      instance_extensions[info.enabledExtensionCount++] = "VK_EXT_layer_settings";
+      {
+         runloop_state_t *runloop_st = runloop_state_get_ptr();
+         const char *core_name = (runloop_st && runloop_st->current_library_name[0])
+               ? runloop_st->current_library_name : path_get(RARCH_PATH_CORE);
+         RARCH_LOG("[Vulkan]: Disabling MoltenVK argument buffers for %s on this GPU.\n",
+               core_name ? core_name : "core");
+      }
+   }
+#endif
 
 #ifdef VULKAN_HDR_SWAPCHAIN
    /* Check if HDR colorspace extension was enabled */

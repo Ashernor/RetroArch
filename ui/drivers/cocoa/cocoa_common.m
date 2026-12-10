@@ -55,6 +55,19 @@
 #include "../../input/drivers/cocoa_input.h"
 #include "../../input/drivers_keyboard/keyboard_event_apple.h"
 
+#import <Metal/Metal.h>
+
+/* A12 (Apple5) and older fault when MoltenVK 1.2.10+ uses argument buffers. */
+bool cocoa_gpu_lacks_apple6(void)
+{
+   id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+   if (!device)
+      return false;
+   if (@available(iOS 13.0, tvOS 13.0, macOS 10.15, *))
+      return ![device supportsFamily:MTLGPUFamilyApple6];
+   return true;
+}
+
 #ifdef HAVE_MENU
 #include "../../menu/menu_driver.h"
 #endif
